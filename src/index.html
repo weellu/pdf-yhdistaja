@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF-yhdistäjä</title>
+<style>
+  :root {
+    --tausta: #f4f7f9;
+    --pinta: #ffffff;
+    --teksti: #17323d;
+    --heikko: #55707a;
+    --reuna: #d5e0e5;
+    --korostus: #1a6f80;
+    --korostus-teksti: #ffffff;
+    --virhe: #b3261e;
+    --virhe-tausta: #fdecea;
+    --ok-tausta: #e6f4ea;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: var(--tausta);
+    color: var(--teksti);
+    line-height: 1.5;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.8rem; margin: 0 0 4px; }
+  .ingressi { color: var(--heikko); margin: 0 0 24px; }
+
+  .pudotus {
+    display: block;
+    border: 2px dashed var(--reuna);
+    border-radius: 14px;
+    background: var(--pinta);
+    padding: 32px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .pudotus:hover, .pudotus:focus-within, body.raahataan .pudotus {
+    border-color: var(--korostus);
+    background: #eef6f8;
+  }
+  .pudotus strong { display: block; font-size: 1.1rem; }
+  .pudotus span { color: var(--heikko); }
+  .pudotus input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+  .tyokalut {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    justify-content: space-between; margin: 24px 0 8px;
+  }
+  .tyokalut .yhteenveto { color: var(--heikko); }
+  .tyokalut .napit { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  button {
+    font: inherit;
+    border: 1px solid var(--reuna);
+    background: var(--pinta);
+    color: var(--teksti);
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--korostus); }
+  button:focus-visible, input:focus-visible { outline: 3px solid #51c0de; outline-offset: 2px; }
+  button:disabled { opacity: .4; cursor: default; }
+
+  ol.lista { list-style: none; margin: 0; padding: 0; }
+  ol.lista li {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--pinta);
+    border: 1px solid var(--reuna);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  ol.lista li.virheellinen { background: var(--virhe-tausta); border-color: #f1b8b3; }
+  ol.lista li.raahattava { opacity: .4; }
+  ol.lista li.kohde-ylla { box-shadow: 0 -3px 0 var(--korostus); }
+  ol.lista li.kohde-alla { box-shadow: 0 3px 0 var(--korostus); }
+  .kahva { cursor: grab; color: var(--heikko); font-size: 1.2rem; user-select: none; padding: 0 2px; }
+  .numero { font-weight: 700; color: var(--heikko); min-width: 1.6em; text-align: right; }
+  .tiedot { flex: 1; min-width: 0; }
+  .nimi { font-weight: 600; overflow-wrap: anywhere; }
+  .lisatieto { font-size: .9rem; color: var(--heikko); }
+  li.virheellinen .lisatieto { color: var(--virhe); }
+  .rivinapit { display: flex; gap: 4px; }
+  .rivinapit button { padding: 4px 9px; min-width: 36px; }
+
+  .tyhja { color: var(--heikko); text-align: center; padding: 16px; }
+
+  .yhdista {
+    margin-top: 24px;
+    background: var(--pinta);
+    border: 1px solid var(--reuna);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .yhdista label { display: block; font-weight: 600; margin-bottom: 4px; }
+  .yhdista .rivi { display: flex; gap: 8px; flex-wrap: wrap; }
+  .yhdista input[type=text] {
+    flex: 1; min-width: 180px;
+    font: inherit; padding: 8px 10px;
+    border: 1px solid var(--reuna); border-radius: 8px;
+  }
+  .paanappi {
+    background: var(--korostus); color: var(--korostus-teksti);
+    border-color: var(--korostus); font-weight: 700; padding: 8px 20px;
+  }
+  .paanappi:hover:not(:disabled) { background: #155b69; }
+  .tila { margin: 12px 0 0; min-height: 1.5em; }
+  .tila.ok { background: var(--ok-tausta); padding: 8px 12px; border-radius: 8px; }
+  .tila.virhe { background: var(--virhe-tausta); color: var(--virhe); padding: 8px 12px; border-radius: 8px; }
+
+  footer { margin-top: 32px; font-size: .85rem; color: var(--heikko); }
+
+  @media (max-width: 480px) {
+    h1 { font-size: 1.5rem; }
+    ol.lista li { gap: 8px; padding: 10px; }
+    .kahva { display: none; }
+    .rivinapit button { min-width: 32px; padding: 4px 6px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>PDF-yhdistäjä</h1>
+  <p class="ingressi">Yhdistä useita PDF-tiedostoja yhdeksi. Tiedostot käsitellään vain tällä koneella, eikä niitä lähetetä minnekään.</p>
+
+  <label class="pudotus" id="pudotus">
+    <input type="file" id="valitsin" accept="application/pdf,.pdf" multiple>
+    <strong>Valitse PDF-tiedostot</strong>
+    <span>tai raahaa ne tähän</span>
+  </label>
+
+  <div class="tyokalut">
+    <span class="yhteenveto" id="yhteenveto" aria-live="polite"></span>
+    <div class="napit">
+      <button type="button" id="jarjestaNimi">Järjestä nimen mukaan</button>
+      <button type="button" id="tyhjenna">Tyhjennä</button>
+    </div>
+  </div>
+
+  <ol class="lista" id="lista" aria-label="Tiedostot yhdistämisjärjestyksessä"></ol>
+  <p class="tyhja" id="tyhja">Ei vielä tiedostoja.</p>
+
+  <section class="yhdista">
+    <label for="tiedostonimi">Yhdistetyn tiedoston nimi</label>
+    <div class="rivi">
+      <input type="text" id="tiedostonimi" value="yhdistetty.pdf" autocomplete="off">
+      <button type="button" class="paanappi" id="yhdistaNappi">Yhdistä ja lataa</button>
+    </div>
+    <p class="tila" id="tila" role="status" aria-live="polite"></p>
+  </section>
+
+  <footer>Toimii Edgessä, Chromessa ja Firefoxissa myös ilman verkkoyhteyttä. Käyttää pdf-lib-kirjastoa (MIT).</footer>
+</main>
+
+<!-- PDF-LIB: build.mjs korvaa tämän rivin kirjaston sisällöllä -->
+<script src="../node_modules/pdf-lib/dist/pdf-lib.min.js"></script>
+<script>
+(() => {
+  const { PDFDocument } = PDFLib;
+
+  /** @type {{id:number, tiedosto:File, sivut:number|null, virhe:string|null, tavut:ArrayBuffer|null}[]} */
+  let tiedostot = [];
+  let seuraavaId = 1;
+  let raahattavaId = null;
+
+  const $ = (id) => document.getElementById(id);
+  const lista = $('lista');
+  const tila = $('tila');
+
+  function koko(tavut) {
+    if (tavut < 1024) return tavut + ' t';
+    if (tavut < 1024 * 1024) return (tavut / 1024).toFixed(0) + ' kt';
+    return (tavut / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mt';
+  }
+
+  function naytaTila(teksti, laji = '') {
+    tila.textContent = teksti;
+    tila.className = 'tila' + (laji ? ' ' + laji : '');
+  }
+
+  function onPdf(tavut) {
+    const alku = new Uint8Array(tavut, 0, Math.min(1024, tavut.byteLength));
+    const teksti = String.fromCharCode(...alku);
+    return teksti.includes('%PDF-');
+  }
+
+  async function lueTiedosto(rivi) {
+    try {
+      const tavut = await rivi.tiedosto.arrayBuffer();
+      if (!onPdf(tavut)) {
+        rivi.virhe = 'Ei ole PDF-tiedosto.';
+        return;
+      }
+      try {
+        const doc = await PDFDocument.load(tavut, { updateMetadata: false });
+        rivi.sivut = doc.getPageCount();
+        if (!rivi.sivut) {
+          rivi.virhe = 'Tiedostossa ei ole sivuja.';
+          return;
+        }
+      } catch (e) {
+        if (/encrypt/i.test(String(e && e.message))) {
+          rivi.virhe = 'Tiedosto on suojattu salasanalla tai salattu, joten sitä ei voi yhdistää.';
+        } else {
+          rivi.virhe = 'Tiedostoa ei voi lukea. Se voi olla vioittunut.';
+        }
+        rivi.sivut = null;
+        return;
+      }
+      rivi.tavut = tavut;
+    } catch (e) {
+      rivi.virhe = 'Tiedoston lukeminen epäonnistui.';
+    }
+  }
+
+  async function lisaa(tiedostolista) {
+    const uudet = [...tiedostolista].map((tiedosto) => ({
+      id: seuraavaId++, tiedosto, sivut: null, virhe: null, tavut: null,
+    }));
+    if (!uudet.length) return;
+    tiedostot.push(...uudet);
+    piirra();
+    naytaTila('Luetaan tiedostoja…');
+    await Promise.all(uudet.map(lueTiedosto));
+    naytaTila('');
+    piirra();
+  }
+
+  function siirra(id, suunta) {
+    const i = tiedostot.findIndex((t) => t.id === id);
+    const j = i + suunta;
+    if (i < 0 || j < 0 || j >= tiedostot.length) return;
+    [tiedostot[i], tiedostot[j]] = [tiedostot[j], tiedostot[i]];
+    piirra();
+    // Pidetään fokus samassa napissa, jotta näppäimistöllä voi jatkaa siirtämistä.
+    const nappi = lista.querySelector(`li[data-id="${id}"] button[data-toiminto="${suunta < 0 ? 'ylos' : 'alas'}"]`);
+    if (nappi && !nappi.disabled) nappi.focus();
+    else lista.querySelector(`li[data-id="${id}"] button`)?.focus();
+  }
+
+  function poista(id) {
+    tiedostot = tiedostot.filter((t) => t.id !== id);
+    piirra();
+  }
+
+  function piirra() {
+    lista.replaceChildren();
+    tiedostot.forEach((t, i) => {
+      const li = document.createElement('li');
+      li.dataset.id = t.id;
+      li.draggable = true;
+      if (t.virhe) li.classList.add('virheellinen');
+
+      let lisatieto;
+      if (t.virhe) lisatieto = t.virhe + ' Ohitetaan yhdistettäessä.';
+      else if (t.sivut === null) lisatieto = 'Luetaan… · ' + koko(t.tiedosto.size);
+      else lisatieto = `${t.sivut} ${t.sivut === 1 ? 'sivu' : 'sivua'} · ${koko(t.tiedosto.size)}`;
+
+      li.innerHTML = `
+        <span class="kahva" aria-hidden="true" title="Raahaa siirtääksesi">⠿</span>
+        <span class="numero">${i + 1}.</span>
+        <div class="tiedot">
+          <div class="nimi"></div>
+          <div class="lisatieto"></div>
+        </div>
+        <div class="rivinapit">
+          <button type="button" data-toiminto="ylos" aria-label="Siirrä ylös" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button type="button" data-toiminto="alas" aria-label="Siirrä alas" ${i === tiedostot.length - 1 ? 'disabled' : ''}>↓</button>
+          <button type="button" data-toiminto="poista" aria-label="Poista">✕</button>
+        </div>`;
+      li.querySelector('.nimi').textContent = t.tiedosto.name;
+      li.querySelector('.lisatieto').textContent = lisatieto;
+      li.querySelectorAll('button').forEach((b) => {
+        b.setAttribute('aria-label', b.getAttribute('aria-label') + ': ' + t.tiedosto.name);
+      });
+      lista.appendChild(li);
+    });
+
+    const kelvolliset = tiedostot.filter((t) => t.tavut);
+    const sivuja = kelvolliset.reduce((s, t) => s + t.sivut, 0);
+    $('tyhja').hidden = tiedostot.length > 0;
+    $('yhteenveto').textContent = tiedostot.length
+      ? `${tiedostot.length} ${tiedostot.length === 1 ? 'tiedosto' : 'tiedostoa'}, yhteensä ${sivuja} ${sivuja === 1 ? 'sivu' : 'sivua'}`
+      : '';
+    $('jarjestaNimi').disabled = tiedostot.length < 2;
+    $('tyhjenna').disabled = tiedostot.length === 0;
+    $('yhdistaNappi').disabled = kelvolliset.length === 0 || tiedostot.some((t) => !t.tavut && !t.virhe);
+  }
+
+  async function yhdista() {
+    const kelvolliset = tiedostot.filter((t) => t.tavut);
+    if (!kelvolliset.length) return;
+    const nappi = $('yhdistaNappi');
+    nappi.disabled = true;
+    try {
+      const tulos = await PDFDocument.create();
+      for (let i = 0; i < kelvolliset.length; i++) {
+        const t = kelvolliset[i];
+        naytaTila(`Yhdistetään ${i + 1}/${kelvolliset.length}: ${t.tiedosto.name}`);
+        // Annetaan selaimen päivittää tilateksti ennen raskasta työtä.
+        await new Promise((r) => setTimeout(r, 0));
+        const lahde = await PDFDocument.load(t.tavut, { updateMetadata: false });
+        const sivut = await tulos.copyPages(lahde, lahde.getPageIndices());
+        sivut.forEach((s) => tulos.addPage(s));
+      }
+      naytaTila('Tallennetaan…');
+      await new Promise((r) => setTimeout(r, 0));
+      const tavut = await tulos.save();
+
+      let nimi = $('tiedostonimi').value.trim() || 'yhdistetty.pdf';
+      nimi = nimi.replace(/[\\/:*?"<>|]/g, '_');
+      if (!/\.pdf$/i.test(nimi)) nimi += '.pdf';
+
+      const url = URL.createObjectURL(new Blob([tavut], { type: 'application/pdf' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nimi;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+
+      const ohitettu = tiedostot.length - kelvolliset.length;
+      naytaTila(
+        `Valmis: ${nimi}, ${tulos.getPageCount()} sivua, ${koko(tavut.byteLength)}. Tiedosto löytyy selaimen latauksista.` +
+        (ohitettu === 1 ? ' Yksi virheellinen tiedosto ohitettiin.' : ohitettu ? ` ${ohitettu} virheellistä tiedostoa ohitettiin.` : ''),
+        'ok'
+      );
+    } catch (e) {
+      console.error(e);
+      naytaTila('Yhdistäminen epäonnistui: ' + (e && e.message ? e.message : e), 'virhe');
+    } finally {
+      piirra();
+    }
+  }
+
+  // Tiedostojen valinta
+  $('valitsin').addEventListener('change', (e) => {
+    lisaa(e.target.files);
+    e.target.value = '';
+  });
+
+  // Raahaus koko ikkunaan
+  let raahaussyvyys = 0;
+  const onTiedostoja = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  window.addEventListener('dragenter', (e) => {
+    if (!onTiedostoja(e)) return;
+    raahaussyvyys++;
+    document.body.classList.add('raahataan');
+  });
+  window.addEventListener('dragleave', (e) => {
+    if (!onTiedostoja(e)) return;
+    if (--raahaussyvyys <= 0) { raahaussyvyys = 0; document.body.classList.remove('raahataan'); }
+  });
+  window.addEventListener('dragover', (e) => { if (onTiedostoja(e)) e.preventDefault(); });
+  window.addEventListener('drop', (e) => {
+    if (!onTiedostoja(e)) return;
+    e.preventDefault();
+    raahaussyvyys = 0;
+    document.body.classList.remove('raahataan');
+    lisaa(e.dataTransfer.files);
+  });
+
+  // Rivien napit
+  lista.addEventListener('click', (e) => {
+    const nappi = e.target.closest('button');
+    if (!nappi) return;
+    const id = Number(nappi.closest('li').dataset.id);
+    const toiminto = nappi.dataset.toiminto;
+    if (toiminto === 'ylos') siirra(id, -1);
+    else if (toiminto === 'alas') siirra(id, 1);
+    else if (toiminto === 'poista') poista(id);
+  });
+
+  // Rivien järjestäminen raahaamalla
+  const tyhjennaKohteet = () => lista.querySelectorAll('.kohde-ylla, .kohde-alla')
+    .forEach((el) => el.classList.remove('kohde-ylla', 'kohde-alla'));
+  lista.addEventListener('dragstart', (e) => {
+    const li = e.target.closest('li');
+    if (!li) return;
+    raahattavaId = Number(li.dataset.id);
+    li.classList.add('raahattava');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(raahattavaId));
+  });
+  lista.addEventListener('dragend', () => {
+    raahattavaId = null;
+    tyhjennaKohteet();
+    lista.querySelector('.raahattava')?.classList.remove('raahattava');
+  });
+  lista.addEventListener('dragover', (e) => {
+    if (raahattavaId === null) return;
+    e.preventDefault();
+    const li = e.target.closest('li');
+    tyhjennaKohteet();
+    if (!li || Number(li.dataset.id) === raahattavaId) return;
+    const r = li.getBoundingClientRect();
+    li.classList.add(e.clientY < r.top + r.height / 2 ? 'kohde-ylla' : 'kohde-alla');
+  });
+  lista.addEventListener('drop', (e) => {
+    if (raahattavaId === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const li = e.target.closest('li');
+    if (li && Number(li.dataset.id) !== raahattavaId) {
+      const ennen = li.classList.contains('kohde-ylla');
+      const siirrettava = tiedostot.find((t) => t.id === raahattavaId);
+      tiedostot = tiedostot.filter((t) => t.id !== raahattavaId);
+      let j = tiedostot.findIndex((t) => t.id === Number(li.dataset.id));
+      if (!ennen) j++;
+      tiedostot.splice(j, 0, siirrettava);
+    }
+    raahattavaId = null;
+    piirra();
+  });
+
+  $('jarjestaNimi').addEventListener('click', () => {
+    const vertaa = new Intl.Collator('fi', { numeric: true, sensitivity: 'base' }).compare;
+    tiedostot.sort((a, b) => vertaa(a.tiedosto.name, b.tiedosto.name));
+    piirra();
+  });
+  $('tyhjenna').addEventListener('click', () => {
+    tiedostot = [];
+    naytaTila('');
+    piirra();
+  });
+  $('yhdistaNappi').addEventListener('click', yhdista);
+
+  piirra();
+})();
+</script>
+</body>
+</html>
